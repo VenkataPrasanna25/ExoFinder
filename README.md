@@ -66,7 +66,16 @@ Run the Streamlit application:
 ```bash
 python -m streamlit run app.py
 ```
+## 📸 Project Screenshots
 
+### Dashboard
+![ExoFinder Dashboard](dashboard1.png)
+
+### Prediction Results
+![Prediction Results](prediction_result.png)
+
+### Model Evaluation
+![Model Evaluation](evaluation.png)
 ## 🌐 Live Application
 
 Try
