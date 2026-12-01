@@ -20,3 +20,5 @@ Thumbs.db
 
 # Temporary files
 *.log
+.ipynb_checkpoints/
+*.tmp
