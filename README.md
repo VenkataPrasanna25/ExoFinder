@@ -43,5 +43,8 @@ These metrics reflect performance on the test dataset, not scientific confirmati
 ### 1. Clone the repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/VenkataPrasanna25/ExoFinder.git
 cd ExoFinder
+## 🖥️ Application Preview
+
+![ExoFinder Dashboard](screenshots/dashboard.png)
