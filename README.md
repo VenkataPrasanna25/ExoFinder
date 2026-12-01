@@ -24,10 +24,7 @@ Built using Python, Scikit-learn, NASA exoplanet data, and Streamlit, the projec
 - **Model Storage:** Joblib
 - **Dataset Source:** NASA Exoplanet Archive
 
-
 ## 📊 Model Performance
-
-The Random Forest model was evaluated on a held-out test dataset.
 
 | Metric | Score |
 |---|---:|
@@ -45,7 +42,24 @@ These metrics reflect performance on the test dataset, not scientific confirmati
 ```bash
 git clone https://github.com/VenkataPrasanna25/ExoFinder.git
 cd ExoFinder
-## 🖥️ Application Preview
+```
+
+### 2. Install dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 3. Run the application
+
+```bash
+python -m streamlit run app.py
+```
+
 ## 🖥️ Application Preview
 
 ![ExoFinder Dashboard](screenshots/dashboard.png)
+
+## ⚠️ Disclaimer
+
+ExoFinder provides machine learning predictions for educational and research purposes. Predictions are not scientific confirmation of an exoplanet.
