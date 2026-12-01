@@ -2,835 +2,460 @@ import streamlit as st
 import pandas as pd
 import joblib
 import matplotlib.pyplot as plt
-
 from pathlib import Path
 from sklearn.metrics import ConfusionMatrixDisplay
 
-
-# =====================================================
-# 1. PAGE CONFIGURATION
-# =====================================================
-
-BASE_DIR = Path(__file__).resolve().parent
+# ---------- PAGE SETUP ----------
+BASE = Path(__file__).resolve().parent
+FEATURES = ["koi_period", "koi_duration", "koi_depth", "koi_prad",
+            "koi_steff", "koi_slogg", "koi_kepmag"]
 
 st.set_page_config(
-    page_title="ExoFinder",
+    page_title="ExoFinder | AI Exoplanet Analysis",
     page_icon="🪐",
     layout="wide"
 )
 
+# ---------- SPACE THEME + ROTATING PLANET ----------
 
-# =====================================================
-# 2. SPACE THEME
-# =====================================================
-
+# ---------- SPACE THEME + ROTATING PLANET ----------
 st.markdown("""
 <style>
 .stApp {
-    background: linear-gradient(135deg, #080d25, #111b43, #171044);
-    color: #E8EEFF;
+    background: radial-gradient(circle at top, #172b55, #080f24 65%);
+    color: #eaf4ff;
 }
-
-.block-container {
-    padding-top: 1.5rem;
-    padding-bottom: 2rem;
-    max-width: 1500px;
-}
-
-header[data-testid="stHeader"] {
-    background: linear-gradient(90deg, #172b70, #0755a5);
-}
-
-section[data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #101832, #171b38);
-    border-right: 1px solid #29365f;
-}
-
-h1, h2, h3, h4 {
-    color: #FFFFFF !important;
-}
-
-p, label, .stMarkdown, .stCaption {
-    color: #E8EEFF !important;
-}
+.block-container {max-width:1450px; padding-top:2rem;}
+h1,h2,h3,h4 {color:#a9d9ff !important;}
+p,label,small {color:#c6dcf5;}
 
 [data-testid="stMetric"] {
-    background: linear-gradient(135deg, #202d69, #30205f);
-    border: 1px solid #35477d;
-    padding: 16px;
-    border-radius: 15px;
+    background:linear-gradient(135deg,#142b50,#203d69);
+    border:1px solid #3976ad;
+    padding:18px;
+    border-radius:16px;
 }
+[data-testid="stMetricLabel"] {color:#a9c9ed;}
+[data-testid="stMetricValue"] {color:#75caff;}
 
-[data-testid="stMetricLabel"] {
-    color: #C5D5FF !important;
+.stButton button,.stFormSubmitButton button {
+    background:linear-gradient(90deg,#167bd3,#55b8f5);
+    color:white;
+    border:0;
+    border-radius:10px;
+    font-weight:700;
 }
-
-[data-testid="stMetricValue"] {
-    color: #FFFFFF !important;
-    font-weight: 700;
+.stButton button:hover,.stFormSubmitButton button:hover {
+    background:#1265b0;
+    color:white;
 }
-
-.stButton > button,
-.stFormSubmitButton > button {
-    background: linear-gradient(90deg, #258de5, #6655d9);
-    color: white !important;
-    border: none;
-    border-radius: 10px;
-    font-weight: 600;
-}
-
-.stButton > button:hover,
-.stFormSubmitButton > button:hover {
-    background: linear-gradient(90deg, #42b4ff, #8974ff);
-}
-
 div[data-testid="stVerticalBlockBorderWrapper"] {
-    background: rgba(30, 39, 75, 0.85);
-    border: 1px solid #34436e;
-    border-radius: 15px;
+    background:rgba(22,43,77,.72);
+    border:1px solid #31577f;
+    border-radius:16px;
 }
-
-input, textarea {
-    color: white !important;
-    background-color: #202D50 !important;
+input,textarea {
+    background:#132747 !important;
+    color:white !important;
 }
-
-[data-baseweb="tab"] {
-    color: #D7E3FF !important;
-}
-
+[data-baseweb="tab"] {color:#b9d9f8;}
 [data-baseweb="tab"][aria-selected="true"] {
-    color: #65C5FF !important;
+    color:#65c5ff;
+    font-weight:800;
+}
+[data-testid="stDataFrame"] {
+    border:1px solid #3976ad;
+    border-radius:12px;
+}
+hr {border-color:#31577f;}
+
+.hero {
+    background:
+        linear-gradient(100deg,rgba(5,15,38,.96),rgba(10,35,75,.78)),
+        url("https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=1600");
+    background-size:cover;
+    background-position:center;
+    border:1px solid #3976ad;
+    border-radius:24px;
+    padding:35px;
+    margin-bottom:25px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    min-height:260px;
+    overflow:hidden;
+}
+.hero h1 {
+    font-size:42px !important;
+    margin-bottom:5px;
+}
+.hero p {
+    font-size:17px;
+    color:#c7e5ff;
 }
 
-.stDataFrame {
-    border: 1px solid #34436e;
-    border-radius: 12px;
+/* Planet and atmospheric glow */
+.planet-container {
+    position:relative;
+    width:280px;
+    height:280px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-shrink:0;
 }
 
-pre, code {
-    color: #E8EEFF !important;
+.planet-glow {
+    position:absolute;
+    width:270px;
+    height:270px;
+    border-radius:50%;
+    background:radial-gradient(
+        circle,
+        rgba(40,145,255,.35),
+        rgba(20,90,200,.15) 48%,
+        transparent 72%
+    );
+    filter:blur(20px);
+    animation:glowPulse 4s ease-in-out infinite;
+    z-index:0;
 }
 
-/* Dataset column names - readable dark theme */
-[data-testid="stCodeBlock"] pre {
-    background-color: #172746 !important;
-    color: #FFFFFF !important;
-    border: 1px solid #5275B5 !important;
-    border-radius: 10px !important;
+.planet {
+    position:relative;
+    z-index:1;
+    width:230px;
+    height:230px;
+    object-fit:contain;
+    border-radius:50%;
+    filter:
+        drop-shadow(0 0 12px rgba(65,180,255,.8))
+        drop-shadow(0 0 28px rgba(30,120,255,.65))
+        drop-shadow(0 0 55px rgba(20,75,200,.4));
+    animation:floatPlanet 5s ease-in-out infinite;
 }
 
-[data-testid="stCodeBlock"] code {
-    color: #FFFFFF !important;
-    font-size: 15px !important;
-    font-weight: 600 !important;
+@keyframes glowPulse {
+    0%,100% {
+        opacity:.55;
+        transform:scale(.95);
+    }
+    50% {
+        opacity:1;
+        transform:scale(1.08);
+    }
 }
 
-/* Dataset table headings */
-[data-testid="stDataFrame"] th {
-    background-color: #244477 !important;
-    color: #FFFFFF !important;
+@keyframes floatPlanet {
+    0%,100% {transform:translateY(0);}
+    50% {transform:translateY(-12px);}
 }
 
-/* Dataset table values */
-[data-testid="stDataFrame"] td {
-    color: #FFFFFF !important;
-    background-color: #172746 !important;
+.stProgress > div > div > div {
+    background:linear-gradient(90deg,#1689e8,#70d3ff);
+}
+
+@media(max-width:700px) {
+    .hero {padding:22px; flex-direction:column; text-align:center;}
+    .planet-container {width:220px;height:220px;}
+    .planet {width:180px;height:180px;}
+    .planet-glow {width:220px;height:220px;}
 }
 </style>
+
+<div class="hero">
+  <div>
+    <h1>🪐 ExoFinder</h1>
+    <p>AI-Powered Exoplanet Analysis System</p>
+    <p>Explore distant worlds through Machine Learning.</p>
+  </div>
+
+  <div class="planet-container">
+    <div class="planet-glow"></div>
+    <img
+      class="planet"
+      src="https://commons.wikimedia.org/wiki/Special:FilePath/Earth_rotation.gif"
+      alt="Rotating Earth"
+    >
+  </div>
+</div>
 """, unsafe_allow_html=True)
 
 
-# =====================================================
-# 3. LOAD MODEL AND DATA
-# =====================================================
+# ---------- LOAD FILES ----------
+@st.cache_resource
+def load_files():
+    model = joblib.load(BASE / "models/exoplanet_model.pkl")
+    evaluation = joblib.load(BASE / "models/evaluation_results.pkl")
+    cm = joblib.load(BASE / "models/confusion_matrix.pkl")
+    data = pd.read_csv(BASE / "data/processed/feature_engineered.csv")
+    return model, evaluation, cm, data
 
-model = joblib.load(
-    BASE_DIR / "models" / "exoplanet_model.pkl"
-)
+model, evaluation, cm, df = load_files()
 
-evaluation = joblib.load(
-    BASE_DIR / "models" / "evaluation_results.pkl"
-)
-
-cm = joblib.load(
-    BASE_DIR / "models" / "confusion_matrix.pkl"
-)
-
-df = pd.read_csv(
-    BASE_DIR / "data" / "processed" / "feature_engineered.csv"
-)
-
-
-# =====================================================
-# 4. HEADER
-# =====================================================
-
-st.title("🪐 ExoFinder")
-st.subheader("AI-Powered Exoplanet Analysis System")
-
-st.markdown(
-    "Explore NASA exoplanet data and classify astronomical "
-    "observations using Machine Learning."
-)
-
-st.divider()
-
-
-# =====================================================
-# 5. NAVIGATION TABS
-# =====================================================
-
-dashboard_tab, prediction_tab, analytics_tab, explorer_tab, about_tab = st.tabs([
-    "🏠 Dashboard",
-    "🔭 Predict",
-    "📊 Analytics",
-    "🌌 Data Explorer",
-    "ℹ️ About"
+# ---------- NAVIGATION ----------
+dashboard, prediction, analytics, explorer, about = st.tabs([
+    "🏠 Dashboard", "🔭 Predict", "📊 Analytics",
+    "🌌 Data Explorer", "ℹ️ About"
 ])
 
-
-# =====================================================
-# 6. DASHBOARD
-# =====================================================
-
-with dashboard_tab:
-
+# ---------- DASHBOARD ----------
+with dashboard:
     st.header("📡 Exoplanet Dashboard")
 
-    col1, col2, col3, col4 = st.columns(4)
-
-    with col1:
-        st.metric(
-            "Dataset Records",
-            f"{len(df):,}"
-        )
-
-    with col2:
-        if "pl_rade" in df.columns:
-            st.metric(
-                "Average Planet Radius",
-                f"{df['pl_rade'].mean():.2f} R⊕"
-            )
-        else:
-            st.metric("Average Planet Radius", "N/A")
-
-    with col3:
-        if "pl_orbper" in df.columns:
-            st.metric(
-                "Median Orbital Period",
-                f"{df['pl_orbper'].median():.2f} Days"
-            )
-        else:
-            st.metric("Median Orbital Period", "N/A")
-
-    with col4:
-        st.metric(
-            "ML Algorithm",
-            "Random Forest"
-        )
+    cols = st.columns(4)
+    values = [
+        ("Dataset Records", f"{len(df):,}"),
+        ("Average Planet Radius",
+         f"{df['pl_rade'].mean():.2f} R⊕" if "pl_rade" in df else "N/A"),
+        ("Median Orbital Period",
+         f"{df['pl_orbper'].median():.2f} Days" if "pl_orbper" in df else "N/A"),
+        ("ML Algorithm", "Random Forest")
+    ]
+    for col, (label, value) in zip(cols, values):
+        col.metric(label, value)
 
     st.divider()
-
-    accuracy = evaluation["accuracy"]
-    report = evaluation["report"]
-
     st.subheader("📈 Model Performance")
 
-    col1, col2, col3, col4 = st.columns(4)
-
-    col1.metric("Accuracy", f"{accuracy:.2%}")
-
-    col2.metric(
-        "Candidate Precision",
-        f"{report['Candidate']['precision']:.2%}"
-    )
-
-    col3.metric(
-        "Candidate Recall",
-        f"{report['Candidate']['recall']:.2%}"
-    )
-
-    col4.metric(
-        "Candidate F1-Score",
-        f"{report['Candidate']['f1-score']:.2%}"
-    )
+    report = evaluation["report"]
+    cols = st.columns(4)
+    metrics = [
+        ("Accuracy", evaluation["accuracy"]),
+        ("Candidate Precision", report["Candidate"]["precision"]),
+        ("Candidate Recall", report["Candidate"]["recall"]),
+        ("Candidate F1-Score", report["Candidate"]["f1-score"])
+    ]
+    for col, (label, value) in zip(cols, metrics):
+        col.metric(label, f"{value:.2%}")
 
     st.divider()
+    st.subheader("🌠 Welcome to ExoFinder")
+    st.write("""
+    ExoFinder is an interactive Machine Learning application designed
+    to analyze astronomical observations and identify potential
+    exoplanet candidates.
 
-    with st.container(border=True):
-        st.markdown("### 🌠 Welcome to ExoFinder")
+    **Key capabilities**
+    - NASA dataset exploration
+    - Random Forest classification
+    - Prediction probabilities
+    - Model performance evaluation
+    - Confusion matrix visualization
+    - Feature importance analysis
+    """)
 
-        st.markdown("""
-        ExoFinder is an interactive Machine Learning application
-        designed to analyze astronomical observations and identify
-        potential exoplanet candidates.
-
-        **Key capabilities:**
-
-        - NASA dataset exploration
-        - Random Forest classification
-        - Prediction probabilities
-        - Model evaluation
-        - Confusion matrix visualization
-        - Feature importance analysis
-        """)
-
-        st.info(
-            "Explore the Predict, Analytics and Data Explorer tabs "
-            "to use the application."
-        )
-
-
-# =====================================================
-# 7. PREDICTION
-# =====================================================
-
-with prediction_tab:
-
+# ---------- PREDICTION ----------
+with prediction:
     st.header("🔭 Exoplanet Prediction")
-
-    st.write(
-        "Enter the observation measurements below "
-        "to classify an astronomical observation."
-    )
+    st.write("Enter the seven observation measurements.")
 
     with st.container(border=True):
-
         with st.form("prediction_form"):
+            c1, c2 = st.columns(2)
 
-            col1, col2 = st.columns(2, gap="large")
+            with c1:
+                st.subheader("🪐 Planet Measurements")
+                period = st.number_input("Orbital Period (days)", min_value=0.001, value=10.5)
+                duration = st.number_input("Transit Duration (hours)", min_value=0.001, value=3.2)
+                depth = st.number_input("Transit Depth (ppm)", min_value=0.001, value=500.0)
+                radius = st.number_input("Planet Radius (Earth Radii)", min_value=0.001, value=1.5)
 
-            with col1:
+            with c2:
+                st.subheader("⭐ Stellar Measurements")
+                temperature = st.number_input("Stellar Temperature (K)", min_value=1.0, value=5500.0)
+                gravity = st.number_input("Stellar Surface Gravity (log g)", value=4.4)
+                magnitude = st.number_input("Kepler Magnitude", value=12.5)
 
-                st.markdown("### 🪐 Planet Measurements")
-
-                period = st.number_input(
-                    "Orbital Period (days)",
-                    min_value=0.001,
-                    value=10.5
-                )
-
-                duration = st.number_input(
-                    "Transit Duration (hours)",
-                    min_value=0.001,
-                    value=3.2
-                )
-
-                depth = st.number_input(
-                    "Transit Depth (ppm)",
-                    min_value=0.001,
-                    value=500.0
-                )
-
-                radius = st.number_input(
-                    "Planet Radius (Earth Radii)",
-                    min_value=0.001,
-                    value=1.5
-                )
-
-            with col2:
-
-                st.markdown("### ⭐ Stellar Measurements")
-
-                temperature = st.number_input(
-                    "Stellar Temperature (K)",
-                    min_value=1.0,
-                    value=5500.0
-                )
-
-                gravity = st.number_input(
-                    "Stellar Surface Gravity (log g)",
-                    value=4.4
-                )
-
-                magnitude = st.number_input(
-                    "Kepler Magnitude",
-                    value=12.5
-                )
-
-            submitted = st.form_submit_button(
-                "🚀 Analyze Observation",
-                use_container_width=True
-            )
+            submitted = st.form_submit_button("🚀 Analyze Observation", use_container_width=True)
 
     if submitted:
+        inputs = pd.DataFrame([[
+            period, duration, depth, radius,
+            temperature, gravity, magnitude
+        ]], columns=FEATURES)
 
-        input_data = pd.DataFrame([{
-            "koi_period": period,
-            "koi_duration": duration,
-            "koi_depth": depth,
-            "koi_prad": radius,
-            "koi_steff": temperature,
-            "koi_slogg": gravity,
-            "koi_kepmag": magnitude
-        }])
-
-        prediction = model.predict(input_data)[0]
-        probabilities = model.predict_proba(input_data)[0]
+        result = model.predict(inputs)[0]
+        probabilities = model.predict_proba(inputs)[0]
 
         st.divider()
         st.subheader("🛰️ Prediction Results")
 
-        if prediction == 1:
+        if result == 1:
             st.success("🪐 Planet Candidate")
         else:
             st.warning("⚠️ False Positive")
 
-        col1, col2 = st.columns(2)
-
-        for index, (label, probability) in enumerate(
-            zip(model.classes_, probabilities)
+        cols = st.columns(2)
+        for col, label, probability in zip(
+            cols, model.classes_, probabilities
         ):
+            name = "Candidate" if label == 1 else "False Positive"
+            col.metric(name, f"{probability * 100:.2f}%")
+            col.progress(float(probability))
 
-            name = (
-                "Candidate"
-                if label == 1
-                else "False Positive"
-            )
+        st.caption("Predictions are model estimates, not scientific confirmation.")
 
-            with col1 if index == 0 else col2:
-
-                with st.container(border=True):
-
-                    st.markdown(f"### {name}")
-
-                    st.metric(
-                        "Prediction Probability",
-                        f"{probability * 100:.2f}%"
-                    )
-
-                    st.progress(float(probability))
-
-        st.caption(
-            "Predictions are model estimates, not scientific confirmation."
-        )
-
-
-# =====================================================
-# 8. ANALYTICS
-# =====================================================
-
-with analytics_tab:
-
+# ---------- ANALYTICS ----------
+with analytics:
     st.header("🤖 Machine Learning Analytics")
-
     st.subheader("📈 Model Evaluation Results")
 
-    accuracy = evaluation["accuracy"]
     report = evaluation["report"]
+    cols = st.columns(4)
+    for col, (label, value) in zip(cols, [
+        ("Accuracy", evaluation["accuracy"]),
+        ("Candidate Precision", report["Candidate"]["precision"]),
+        ("Candidate Recall", report["Candidate"]["recall"]),
+        ("Candidate F1-Score", report["Candidate"]["f1-score"])
+    ]):
+        col.metric(label, f"{value:.2%}")
 
-    col1, col2, col3, col4 = st.columns(4)
+    c1, c2 = st.columns(2)
 
-    col1.metric("Accuracy", f"{accuracy:.2%}")
-
-    col2.metric(
-        "Candidate Precision",
-        f"{report['Candidate']['precision']:.2%}"
-    )
-
-    col3.metric(
-        "Candidate Recall",
-        f"{report['Candidate']['recall']:.2%}"
-    )
-
-    col4.metric(
-        "Candidate F1-Score",
-        f"{report['Candidate']['f1-score']:.2%}"
-    )
-
-    st.divider()
-
-    col1, col2 = st.columns(2)
-
-    with col1:
-
-        with st.container(border=True):
-
-            st.markdown("### 📊 Confusion Matrix")
-
-            fig, ax = plt.subplots(figsize=(5, 4))
-
-            fig.patch.set_facecolor("#17213d")
-            ax.set_facecolor("#17213d")
-
-            display = ConfusionMatrixDisplay(
-                confusion_matrix=cm,
-                display_labels=[
-                    "False Positive",
-                    "Candidate"
-                ]
-            )
-
-            display.plot(
-                cmap="Blues",
-                ax=ax,
-                colorbar=False
-            )
-
-            ax.set_title(
-                "Random Forest Classification",
-                color="white"
-            )
-
-            ax.set_xlabel("Predicted Label", color="white")
-            ax.set_ylabel("True Label", color="white")
-            ax.tick_params(colors="white")
-
-            for text_item in display.text_.flatten():
-                text_item.set_color("white")
-
-            fig.tight_layout()
-
-            st.pyplot(
-                fig,
-                use_container_width=True
-            )
-
-            plt.close(fig)
-
-    with col2:
-
-        with st.container(border=True):
-
-            st.markdown("### 🪐 Feature Importance")
-
-            classifier = model.named_steps["classifier"]
-            importances = classifier.feature_importances_
-
-            if hasattr(model, "feature_names_in_"):
-                feature_names = list(model.feature_names_in_)
-            else:
-                feature_names = [
-                    "Orbital Period",
-                    "Transit Duration",
-                    "Transit Depth",
-                    "Planet Radius",
-                    "Stellar Temperature",
-                    "Stellar Surface Gravity",
-                    "Kepler Magnitude"
-                ]
-
-            if len(feature_names) != len(importances):
-                feature_names = [
-                    f"Feature {i + 1}"
-                    for i in range(len(importances))
-                ]
-
-            importance_df = pd.DataFrame({
-                "Feature": feature_names,
-                "Importance": importances
-            }).sort_values(
-                "Importance",
-                ascending=True
-            )
-
-            fig, ax = plt.subplots(figsize=(5, 4))
-
-            fig.patch.set_facecolor("#17213d")
-            ax.set_facecolor("#17213d")
-
-            ax.barh(
-                importance_df["Feature"],
-                importance_df["Importance"],
-                color="#579BFF"
-            )
-
-            ax.set_xlabel(
-                "Importance Score",
-                color="white"
-            )
-
-            ax.set_title(
-                "Features Influencing Predictions",
-                color="white"
-            )
-
-            ax.tick_params(colors="white")
-
-            for spine in ax.spines.values():
-                spine.set_color("#52648e")
-
-            fig.tight_layout()
-
-            st.pyplot(
-                fig,
-                use_container_width=True
-            )
-
-            plt.close(fig)
-
-    st.divider()
-
-    with st.container(border=True):
-
-        st.markdown("### 🌲 Random Forest Classifier")
-
-        st.write(
-            "ExoFinder uses a Random Forest model "
-            "to classify exoplanet observations."
+    with c1:
+        st.subheader("📊 Confusion Matrix")
+        fig, ax = plt.subplots(figsize=(5, 4))
+        fig.patch.set_facecolor("#142747")
+        ax.set_facecolor("#142747")
+        display = ConfusionMatrixDisplay(
+            confusion_matrix=cm,
+            display_labels=["False Positive", "Candidate"]
         )
+        display.plot(cmap="Blues", ax=ax, colorbar=False)
+        ax.tick_params(colors="white")
+        ax.set_xlabel("Predicted Label", color="white")
+        ax.set_ylabel("True Label", color="white")
+        ax.set_title("Random Forest Classification", color="white")
+        for item in display.text_.flatten():
+            item.set_color("white")
+        fig.tight_layout()
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
 
-        st.markdown("""
-        **Algorithm:** Random Forest
+    with c2:
+        st.subheader("🪐 Feature Importance")
+        classifier = model.named_steps["classifier"]
+        names = getattr(model, "feature_names_in_", FEATURES)
+        importance = pd.DataFrame({
+            "Feature": names,
+            "Importance": classifier.feature_importances_
+        }).sort_values("Importance")
 
-        **Task:** Exoplanet Classification
-        """)
+        fig, ax = plt.subplots(figsize=(5, 4))
+        fig.patch.set_facecolor("#142747")
+        ax.set_facecolor("#142747")
+        ax.barh(importance["Feature"], importance["Importance"], color="#579BFF")
+        ax.tick_params(colors="white")
+        ax.set_xlabel("Importance Score", color="white")
+        ax.set_title("Features Influencing Predictions", color="white")
+        fig.tight_layout()
+        st.pyplot(fig, use_container_width=True)
+        plt.close(fig)
 
+    st.divider()
+    st.subheader("🌲 Random Forest Classifier")
+    st.write("ExoFinder uses a Random Forest model to classify exoplanet observations.")
 
-# =====================================================
-# 9. DATA EXPLORER
-# =====================================================
-
-with explorer_tab:
-
+# ---------- DATA EXPLORER ----------
+with explorer:
     st.header("🌌 Exoplanet Data Explorer")
-    st.write("Explore records from the NASA exoplanet dataset.")
 
-    # Dataset summary
-    st.subheader("📚 Dataset Summary")
-    summary_cols = st.columns(4)
-    summary_cols[0].metric("Total Records", f"{len(df):,}")
-    summary_cols[1].metric("Total Columns", f"{len(df.columns):,}")
-    summary_cols[2].metric("Missing Cells", f"{int(df.isna().sum().sum()):,}")
-    summary_cols[3].metric("Complete Rows", f"{int(df.notna().all(axis=1).sum()):,}")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Total Records", f"{len(df):,}")
+    c2.metric("Total Columns", len(df.columns))
+    c3.metric("Missing Cells", f"{df.isna().sum().sum():,}")
+    c4.metric("Complete Rows", f"{df.notna().all(axis=1).sum():,}")
 
-    # Interactive column details
-    with st.expander("📋 Dataset Column Details", expanded=True):
-        if len(df.columns) == 0:
-            st.info("The dataset has no columns to inspect.")
-        else:
-            selected_column = st.selectbox(
-                "Select a column",
-                options=list(df.columns),
-                key="explorer_selected_column",
-            )
-            column_data = df[selected_column]
-            detail_cols = st.columns(3)
-            detail_cols[0].metric("Data Type", str(column_data.dtype))
-            detail_cols[1].metric(
-                "Non-null Values",
-                f"{int(column_data.notna().sum()):,}"
-            )
-            detail_cols[2].metric(
-                "Missing Values",
-                f"{int(column_data.isna().sum()):,}"
-            )
-            st.markdown("**Sample values**")
-            samples = column_data.dropna().head(5).tolist()
-            st.write(samples if samples else "No non-missing sample values.")
+    with st.expander("📋 Dataset Column Details"):
+        selected = st.selectbox("Select a column", df.columns)
+        series = df[selected]
+        a, b, c = st.columns(3)
+        a.metric("Data Type", str(series.dtype))
+        b.metric("Non-null Values", f"{series.notna().sum():,}")
+        c.metric("Missing Values", f"{series.isna().sum():,}")
+        st.write("Sample values:", series.dropna().head().tolist())
 
     st.divider()
     st.subheader("🔎 Filter Exoplanets")
 
-    if st.button("↺ Reset filters", key="explorer_reset_filters"):
-        for widget_key in ("planet_search", "radius_filter", "period_filter"):
-            st.session_state.pop(widget_key, None)
-        st.rerun()
+    filtered = df.copy()
+    c1, c2 = st.columns(2)
 
-    filtered_df = df.copy()
-    filter_col1, filter_col2 = st.columns(2)
-
-    with filter_col1:
-        if "pl_name" in df.columns:
-            search = st.text_input(
-                "🔍 Search Planet Name",
-                key="planet_search"
-            )
-        else:
-            search = ""
-            st.caption(
-                "Planet-name search is unavailable because the dataset "
-                "has no 'pl_name' column."
-            )
-
-    # Only offer range controls for columns with usable numeric values.
-    numeric_filter_columns = [
-        name for name in ("pl_rade", "pl_orbper")
-        if name in df.columns
-        and pd.to_numeric(df[name], errors="coerce").notna().any()
-    ]
-
-    with filter_col2:
-        if "pl_rade" in numeric_filter_columns:
-            radius_values = pd.to_numeric(
-                df["pl_rade"],
-                errors="coerce"
-            ).dropna()
-
-            radius_min = float(radius_values.min())
-            radius_max = float(radius_values.max())
-
-            if radius_min < radius_max:
+    with c1:
+        search = st.text_input("🔍 Search Planet Name") if "pl_name" in df else ""
+    with c2:
+        if "pl_rade" in df:
+            vals = pd.to_numeric(df["pl_rade"], errors="coerce").dropna()
+            if not vals.empty and vals.min() < vals.max():
                 radius_range = st.slider(
                     "Planet Radius (Earth Radii)",
-                    min_value=radius_min,
-                    max_value=radius_max,
-                    value=(radius_min, radius_max),
-                    key="radius_filter",
+                    float(vals.min()), float(vals.max()),
+                    (float(vals.min()), float(vals.max()))
                 )
+                numeric = pd.to_numeric(filtered["pl_rade"], errors="coerce")
+                filtered = filtered[numeric.between(*radius_range) | numeric.isna()]
 
-                numeric_radius = pd.to_numeric(
-                    filtered_df["pl_rade"],
-                    errors="coerce"
-                )
-                filtered_df = filtered_df[
-                    numeric_radius.between(*radius_range)
-                    | numeric_radius.isna()
-                ]
-            else:
-                st.caption(
-                    "Planet radius has only one distinct numeric value; "
-                    "no range filter is needed."
-                )
-
-    if "pl_orbper" in numeric_filter_columns:
-        period_values = pd.to_numeric(
-            df["pl_orbper"],
-            errors="coerce"
-        ).dropna()
-
-        period_min = float(period_values.min())
-        period_max = float(period_values.max())
-
-        if period_min < period_max:
+    if "pl_orbper" in df:
+        vals = pd.to_numeric(df["pl_orbper"], errors="coerce").dropna()
+        if not vals.empty and vals.min() < vals.max():
             period_range = st.slider(
                 "Orbital Period (Days)",
-                min_value=period_min,
-                max_value=period_max,
-                value=(period_min, period_max),
-                key="period_filter",
+                float(vals.min()), float(vals.max()),
+                (float(vals.min()), float(vals.max()))
             )
+            numeric = pd.to_numeric(filtered["pl_orbper"], errors="coerce")
+            filtered = filtered[numeric.between(*period_range) | numeric.isna()]
 
-            numeric_period = pd.to_numeric(
-                filtered_df["pl_orbper"],
-                errors="coerce"
-            )
-            filtered_df = filtered_df[
-                numeric_period.between(*period_range)
-                | numeric_period.isna()
-            ]
-        else:
-            st.caption(
-                "Orbital period has only one distinct numeric value; "
-                "no range filter is needed."
-            )
-
-    if search and "pl_name" in filtered_df.columns:
-        filtered_df = filtered_df[
-            filtered_df["pl_name"]
-            .astype("string")
-            .str.contains(
-                search,
-                case=False,
-                na=False,
-                regex=False
+    if search and "pl_name" in filtered:
+        filtered = filtered[
+            filtered["pl_name"].astype(str).str.contains(
+                search, case=False, na=False, regex=False
             )
         ]
 
-    st.divider()
-    st.subheader("🛰️ Exoplanet Records")
-    st.caption(
-        f"Showing {min(20, len(filtered_df)):,} of "
-        f"{len(filtered_df):,} matching rows "
-        f"({len(df):,} total rows)."
-    )
+    st.caption(f"Showing {min(20, len(filtered))} of {len(filtered):,} matching records.")
+    st.dataframe(filtered.head(20), use_container_width=True, hide_index=True)
 
-    if filtered_df.empty:
-        st.info(
-            "No rows match the current filters. Use Reset filters or "
-            "adjust your search and ranges."
-        )
-    else:
-        st.dataframe(
-            filtered_df.head(20),
-            use_container_width=True,
-            hide_index=True
-        )
-
-    # Data visualizations use valid numeric values and close figures after display.
     st.divider()
     st.subheader("📊 Exoplanet Data Visualizations")
-    chart_col1, chart_col2 = st.columns(2)
+    c1, c2 = st.columns(2)
 
-    if "pl_rade" in df.columns:
-        radius_values = pd.to_numeric(
-            df["pl_rade"],
-            errors="coerce"
-        ).dropna()
+    for col, name, title, color in [
+        (c1, "pl_rade", "Planet Radius Distribution", "#579BFF"),
+        (c2, "pl_orbper", "Orbital Period Distribution", "#A77BFF")
+    ]:
+        if name in df:
+            values = pd.to_numeric(df[name], errors="coerce").dropna()
+            if not values.empty:
+                with col:
+                    fig, ax = plt.subplots(figsize=(5, 3))
+                    fig.patch.set_facecolor("#142747")
+                    ax.set_facecolor("#142747")
+                    ax.hist(values, bins=30, color=color)
+                    ax.set_title(title, color="white")
+                    ax.tick_params(colors="white")
+                    fig.tight_layout()
+                    st.pyplot(fig, use_container_width=True)
+                    plt.close(fig)
 
-        if not radius_values.empty:
-            with chart_col1:
-                st.markdown("#### Planet Radius Distribution")
-                fig, ax = plt.subplots(figsize=(5, 3))
-                fig.patch.set_facecolor("#17213d")
-                ax.set_facecolor("#17213d")
-                ax.hist(radius_values, bins=30, color="#579BFF")
-                ax.set_xlabel(
-                    "Planet Radius (Earth Radii)",
-                    color="white"
-                )
-                ax.set_ylabel("Number of Planets", color="white")
-                ax.tick_params(colors="white")
-                fig.tight_layout()
-                st.pyplot(fig, use_container_width=True)
-                plt.close(fig)
-
-    if "pl_orbper" in df.columns:
-        period_values = pd.to_numeric(
-            df["pl_orbper"],
-            errors="coerce"
-        ).dropna()
-
-        if not period_values.empty:
-            with chart_col2:
-                st.markdown("#### Orbital Period Distribution")
-                fig, ax = plt.subplots(figsize=(5, 3))
-                fig.patch.set_facecolor("#17213d")
-                ax.set_facecolor("#17213d")
-                ax.hist(period_values, bins=30, color="#A77BFF")
-                ax.set_xlabel("Orbital Period (Days)", color="white")
-                ax.set_ylabel("Number of Planets", color="white")
-                ax.tick_params(colors="white")
-                fig.tight_layout()
-                st.pyplot(fig, use_container_width=True)
-                plt.close(fig)
-
-
-# =====================================================
-# 10. ABOUT AND PROJECT INFORMATION
-# =====================================================
-
-with about_tab:
-
+# ---------- ABOUT ----------
+with about:
     st.header("🌍 About ExoFinder")
 
     with st.container(border=True):
-
-        st.markdown("### 🎯 Project Objective")
-
+        st.subheader("🎯 Project Objective")
         st.write("""
-        The objective of ExoFinder is to develop a Machine Learning
-        application that analyzes astronomical observation data
-        and classifies observations into potential planet candidates
-        and false positives.
-
-        The application uses NASA Kepler data and a Random Forest
-        classification model to support exoplanet data analysis.
+        ExoFinder analyzes astronomical observations and classifies them
+        into potential exoplanet candidates and false positives using
+        NASA Kepler data and a Random Forest classification model.
         """)
 
     with st.container(border=True):
-
-        st.markdown("### 🪐 Project Overview")
-
+        st.subheader("🪐 Project Overview")
         st.write("""
-        ExoFinder is a machine learning-based exoplanet
-        classification project developed using NASA data.
-
-        It includes:
-
         - NASA exoplanet data exploration
-        - Machine learning predictions
+        - Machine Learning predictions
         - Model performance evaluation
         - Confusion matrix visualization
         - Feature importance analysis
@@ -838,26 +463,13 @@ with about_tab:
         """)
 
     with st.container(border=True):
+        st.subheader("👩‍💻 Developer")
+        st.write("**Developed by:** Venkata Prasanna Buddi")
+        st.write("**Domain:** Artificial Intelligence and Machine Learning")
+        st.write("**Project:** ExoFinder")
 
-        st.markdown("### 👩‍💻 Developer")
+    st.info("Predictions are model outputs and should not be treated as scientific confirmation.")
 
-        st.markdown("**Developed by:**  Venkata Prasanna Buddi")
-        st.markdown("**Domain:** Artificial Intelligence and Machine Learning")
-        st.markdown("**Project:** ExoFinder")
-
-    st.info(
-        "Predictions are model outputs and should not be treated "
-        "as scientific confirmation of an exoplanet."
-    )
-
-
-# =====================================================
-# 11. FOOTER
-# =====================================================
-
+# ---------- FOOTER ----------
 st.divider()
-
-st.caption(
-    "🪐 ExoFinder | AI & Machine Learning Project | "
-    "Data Source: NASA Exoplanet Archive"
-)
+st.caption("🪐 ExoFinder | AI & Machine Learning Project | Data Source: NASA Exoplanet Archive")
