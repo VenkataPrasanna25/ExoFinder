@@ -105,18 +105,22 @@ These metrics represent the evaluation results on the project's test data.
 
 ## 📸 Project Screenshots
 
-### 1. ExoFinder Dashboard
+## 📸 Application Screenshots
 
-![ExoFinder Dashboard](dashboard1.png)
+### Dashboard
+![Dashboard](screenshots/dashboard.png)
 
-### 2. Prediction Results
+### Prediction
+![Prediction](screenshots/prediction.png)
 
-![Prediction Results](prediction_result.png)
+### Analytics
+![Analytics](screenshots/analytics.png)
 
-### 3. Model Evaluation
+### Data Explorer
+![Data Explorer](screenshots/data_explorer.png)
 
-![Model Evaluation](evaluation.png)
-
+### About
+![About](screenshots/about.png)
 ---
 
 ## 💻 Installation and Setup
